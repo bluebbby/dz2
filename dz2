@@ -1,0 +1,117 @@
+import pygame
+import random
+import math
+
+pygame.init()
+
+screen = pygame.display.set_mode((800, 600))
+clock = pygame.time.Clock()
+
+player = pygame.Vector2(400, 500)
+player_speed = 400
+
+enemy = pygame.Vector2(400, 100)
+enemy_speed = 150
+enemy_target_time = 0
+enemy_target = pygame.Vector2(enemy)
+
+coins = [pygame.Vector2(random.randint(50, 750), random.randint(50, 550)) for _ in range(5)]
+
+platform = pygame.Rect(300, 400, 200, 20)
+platform_speed = 150
+platform_hits = 0
+platform_active = True
+
+bullets = []
+
+score = 0
+running = True
+
+while running:
+    dt = clock.tick(60) / 1000
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            mouse_pos = pygame.Vector2(pygame.mouse.get_pos())
+            direction = (mouse_pos - player).normalize()
+            bullets.append({
+                'pos': pygame.Vector2(player),
+                'dir': direction,
+                'speed': 600,
+                'radius': 5,
+                'color': (255, 255, 255)
+            })
+
+    keys = pygame.key.get_pressed()
+    move = pygame.Vector2(0, 0)
+    if keys[pygame.K_a]: move.x -= 1
+    if keys[pygame.K_d]: move.x += 1
+    if keys[pygame.K_w]: move.y -= 1
+    if keys[pygame.K_s]: move.y += 1
+    if move.length() > 0:
+        move = move.normalize()
+    player += move * player_speed * dt
+
+    player.x = max(20, min(780, player.x))
+    player.y = max(20, min(580, player.y))
+
+    if platform_active:
+        platform.x += platform_speed * dt
+        if platform.left < 50 or platform.right > 750:
+            platform_speed *= -1
+
+    if pygame.time.get_ticks() > enemy_target_time:
+        enemy_target_time = pygame.time.get_ticks() + random.randint(1500, 3000)
+        enemy_target = pygame.Vector2(random.randint(50, 750), random.randint(50, 550))
+    dir_to_target = (enemy_target - enemy).normalize()
+    enemy += dir_to_target * enemy_speed * dt
+
+    for bullet in bullets[:]:
+        bullet['pos'] += bullet['dir'] * bullet['speed'] * dt
+
+        if not (0 <= bullet['pos'].x <= 800 and 0 <= bullet['pos'].y <= 600):
+            bullets.remove(bullet)
+            continue
+
+        if platform_active and platform.collidepoint(bullet['pos'].x, bullet['pos'].y):
+            bullets.remove(bullet)
+            platform_hits += 1
+            if platform_hits >= 3:
+                platform_active = False
+
+    for coin in coins[:]:
+        if player.distance_to(coin) < 30:
+            score += 1
+            print(f"Монетка делает динь-динь! Счёт: {score}")
+            coin.x = random.randint(50, 750)
+            coin.y = random.randint(50, 550)
+
+    if player.distance_to(enemy) < 40:
+        print("Игрок пойман! Игра окончена.")
+        running = False
+
+    screen.fill((30, 30, 30))
+    
+    pygame.draw.circle(screen, (0, 255, 0), (int(player.x), int(player.y)), 20)
+    
+    pygame.draw.circle(screen, (255, 0, 0), (int(enemy.x), int(enemy.y)), 20)
+    
+    for coin in coins:
+        pygame.draw.circle(screen, (255, 255, 0), (int(coin.x), int(coin.y)), 15)
+    
+    if platform_active:
+        pygame.draw.rect(screen, (128, 128, 128), platform)
+    
+    for bullet in bullets:
+        pygame.draw.circle(screen, bullet['color'], (int(bullet['pos'].x), int(bullet['pos'].y)), bullet['radius'])
+
+    font = pygame.font.SysFont(None, 36)
+    text = font.render(f"Счёт: {score}", True, (255, 255, 255))
+    screen.blit(text, (10, 10))
+    
+    pygame.display.flip()
+
+pygame.quit()
